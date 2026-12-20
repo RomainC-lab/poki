@@ -50,7 +50,7 @@ struct SettingsDestination: View {
     }
 }
 
-/// Settings: how Poki controls the phone, as one switch. The same saved choice as Set Up the Local
+/// Setup › Advanced: how Poki controls the phone, as one switch. The same saved choice as Set Up the Local
 /// Connection › Method (`automationPath`), read once per launch, so it takes effect when Poki starts again.
 struct AutomationMethodSwitch: View {
     /// nil is Automatic: Poki chooses between tasks.
@@ -121,8 +121,6 @@ struct SettingsHome: View {
             } footer: {
                 Text("The relay forwards requests to this iPhone while Poki is open or in the background. It stores nothing. When offline, clients receive an error.")
             }
-
-            AutomationMethodSwitch()
 
             Section {
                 ForEach(model.identity.secrets) { secret in

@@ -254,6 +254,7 @@ struct AdvancedView: View {
 
     var body: some View {
         Form {
+            AutomationMethodSwitch()
             if model.automationPath != .runner { TypingSettingsSection() }
             Section {
                 Picker(selection: $afterTask) {
