@@ -17,7 +17,8 @@ permissions:
 
 jobs:
   app:
-    runs-on: macos-latest
+    # xcode-27 carries the iOS 27 SDK (the label main builds on).
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

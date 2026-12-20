@@ -50,6 +50,49 @@ struct SettingsDestination: View {
     }
 }
 
+/// Settings: how Poki controls the phone, as one switch. The same saved choice as Set Up the Local
+/// Connection › Method (`automationPath`), read once per launch, so it takes effect when Poki starts again.
+struct AutomationMethodSwitch: View {
+    /// nil is Automatic: Poki chooses between tasks.
+    @AppStorage("automationPath") private var saved: String?
+
+    private static let automatic = "automatic"
+    private static let native = AutomationPath.nativeServices.rawValue
+    private static let xctest = AutomationPath.inProcess.rawValue
+
+    private var shown: String {
+        saved == Self.native || saved == Self.xctest ? (saved ?? Self.automatic) : Self.automatic
+    }
+
+    private var detail: LocalizedStringKey {
+        switch shown {
+        case Self.native: return "Native services: no automation banner. Needs iOS 27, Wi-Fi to open the connection, and the loopback."
+        case Self.xctest: return "XCTest session: works without Wi-Fi or the loopback. iOS shows its automation banner."
+        default: return "Automatic: native services when the connection is on, the XCTest session when it is not."
+        }
+    }
+
+    var body: some View {
+        Section {
+            Picker("Control Method", selection: Binding(get: { shown }, set: { saved = $0 == Self.automatic ? nil : $0 })) {
+                Text("Automatic").tag(Self.automatic)
+                Text("Native").tag(Self.native)
+                Text("XCTest").tag(Self.xctest)
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Control Method")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(detail)
+                if saved != AutomationPath.pinned?.rawValue {
+                    Text("Quit Poki and open it again to apply.").foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+}
+
 /// Agents and Relay: this iPhone, the agents' MCP addresses, the runner and this iPhone's setup.
 struct SettingsHome: View {
     @Environment(AppModel.self) private var model
@@ -78,6 +121,8 @@ struct SettingsHome: View {
             } footer: {
                 Text("The relay forwards requests to this iPhone while Poki is open or in the background. It stores nothing. When offline, clients receive an error.")
             }
+
+            AutomationMethodSwitch()
 
             Section {
                 ForEach(model.identity.secrets) { secret in

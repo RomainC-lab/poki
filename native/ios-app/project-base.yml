@@ -19,9 +19,10 @@ packages:
     revision: f8696524cf41ca0a7f42f5b230eafa443daececd
 settings:
   base:
-    POKI_BUNDLE_ID: nz.zheha.poki
-    POKI_APP_GROUP: group.nz.zheha.poki
-    POKI_DISPLAY_NAME: Poki
+    # This fork installs beside the official Poki: its own identifiers and name (see README, Signing).
+    POKI_BUNDLE_ID: nz.zheha.poki.natif
+    POKI_APP_GROUP: group.nz.zheha.poki.natif
+    POKI_DISPLAY_NAME: Poki Natif
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"

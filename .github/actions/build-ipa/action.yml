@@ -32,11 +32,12 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Use the newest Xcode
+    # The runner's own Xcode: on xcode-27 that is a stable Xcode 27, never a beta that sorts later.
+    - name: Show the Xcode in use
       shell: bash
       run: |
-        XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-        sudo xcode-select -s "$XCODE/Contents/Developer"
+        ls -d /Applications/Xcode*.app 2>/dev/null || true
+        xcode-select -p
         xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
 
     # The phone's Rust library is rebuilt only when its sources change.
