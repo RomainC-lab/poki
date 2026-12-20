@@ -727,7 +727,7 @@ final class VoiceSocketLink: NSObject, VoiceConnection, URLSessionTaskDelegate, 
          isInBackground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .background },
          isExternalAudioActive: @escaping @MainActor () -> Bool = {
              let av = AVAudioSession.sharedInstance()
-             return av.isOtherAudioPlaying || av.secondaryAudioShouldBeSilencedHint
+             return !PhoneOptions.permanent && (av.isOtherAudioPlaying || av.secondaryAudioShouldBeSilencedHint)
          },
          playbackWatchdogGrace: TimeInterval = 1.5,
          onEvent: @escaping @MainActor ([String: Any]) -> Void,
@@ -1118,7 +1118,7 @@ final class VoiceSocketLink: NSObject, VoiceConnection, URLSessionTaskDelegate, 
         if deactivateFirst {
             try? audio.setActive(false, options: .notifyOthersOnDeactivation)
         }
-        try audio.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
+        try audio.setCategory(.playAndRecord, mode: .voiceChat, options: PhoneOptions.captureOptions)
         try audio.setActive(true)
         try? audio.setPreferredInputNumberOfChannels(1)
     }
@@ -1337,6 +1337,7 @@ final class VoiceSocketLink: NSObject, VoiceConnection, URLSessionTaskDelegate, 
 
     @MainActor
     private func handleSecondaryAudioHint(_ note: Notification) {
+        guard !PhoneOptions.permanent else { return }
         guard (!closed || socketOpeningCapture?.isActiveForDictation == true),
               audioStarted || interruptedByAudioSession || yieldedToExternalMedia else { return }
         guard let raw = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt,

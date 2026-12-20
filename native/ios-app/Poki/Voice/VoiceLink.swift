@@ -43,17 +43,17 @@ extension VoiceConnection {
 /// The microphone and speaker are WebRTC tracks. The `oai-events` data channel carries JSON events.
 /// The SDP exchange is supplied by the selected OpenAI endpoint or the Mac bridge.
 final class VoiceLink: NSObject, VoiceConnection, RTCPeerConnectionDelegate, RTCDataChannelDelegate, @unchecked Sendable {
-    private static let configureWebRTCAudioDefaults: Void = {
+    private static func configureWebRTCAudioDefaults() {
         // Voice chat: echo cancellation on, so Poki's own voice from the speaker doesn't interrupt it.
         let audio = RTCAudioSessionConfiguration.webRTC()
         audio.category = AVAudioSession.Category.playAndRecord.rawValue
         audio.mode = AVAudioSession.Mode.voiceChat.rawValue
-        audio.categoryOptions = [.defaultToSpeaker, .allowBluetoothHFP]
+        audio.categoryOptions = PhoneOptions.captureOptions
         RTCAudioSessionConfiguration.setWebRTC(audio)
-    }()
+    }
 
     private static let factory: RTCPeerConnectionFactory = {
-        _ = configureWebRTCAudioDefaults
+        configureWebRTCAudioDefaults()
         return RTCPeerConnectionFactory()
     }()
     /// The second try: the same, but WebRTC leaves VPN interfaces out. A loopback VPN or a proxy app
@@ -126,12 +126,12 @@ final class VoiceLink: NSObject, VoiceConnection, RTCPeerConnectionDelegate, RTC
         session.lockForConfiguration()
         defer { session.unlockForConfiguration() }
         if configure {
-            _ = configureWebRTCAudioDefaults
+            configureWebRTCAudioDefaults()
             do {
                 try session.setConfiguration(RTCAudioSessionConfiguration.webRTC())
             } catch {
                 AppLog.shared.add("voice", "RTCAudioSession configuration fallback: \(error.localizedDescription)")
-                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
+                try session.setCategory(.playAndRecord, mode: .voiceChat, options: PhoneOptions.captureOptions)
             }
         }
         try session.setActive(true)

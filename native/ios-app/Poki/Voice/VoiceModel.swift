@@ -1196,6 +1196,10 @@ final class VoiceModel {
 
     private func handleExternalAudio(_ event: VoiceAudioSessionMonitor.ExternalAudioEvent) {
         guard hasActiveStandardVoiceAudio else { return }
+        if case .secondaryAudioSilencedBegan = event, PhoneOptions.permanent {
+            log.add("voice", "permanent assistant: keeping microphone during media playback")
+            return
+        }
         if hasRunningVoiceTask {
             yieldAudioForExternalMedia(event)
             return
@@ -1497,6 +1501,7 @@ final class VoiceModel {
         fastVoiceCaptureFailure = nil
         needsChatGPTSignIn = false
         standardAudioYielded = false
+        log.add("voice", "permanent assistant=\(PhoneOptions.permanent)")
         awaitingPhoneTaskReturn = false
         hasCompletedTurnInSession = false
         startedInBackgroundForInitialUtterance = inBackground
@@ -2324,7 +2329,8 @@ final class VoiceModel {
             hasCompletedTurn: hasCompletedTurnInSession,
             hasUserTurn: hasUserTurnInSession,
             startedInBackgroundForInitialUtterance: startedInBackgroundForInitialUtterance,
-            openingBufferedDuration: openingDelay
+            openingBufferedDuration: openingDelay,
+            permanent: PhoneOptions.permanent
         ) {
         case .keepOpen:
             return
@@ -2337,7 +2343,7 @@ final class VoiceModel {
                 await time.sleep(delay)
                 guard let self, !Task.isCancelled, number == session else { return }
                 endWindow = nil
-                guard inBackground, idle else { return }
+                guard inBackground, idle, !PhoneOptions.permanent else { return }
                 log.add("voice", "\(reason) after \(delay): conversation ended")
                 stop()
             }

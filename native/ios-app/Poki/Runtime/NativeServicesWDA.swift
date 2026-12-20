@@ -179,7 +179,13 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
         let key = "\(method) \(path)"
         let ownsInput = method == "POST" && !["/session", "/appium/settings"].contains(path)
         if ownsInput { await inputGate.acquire() }
-        defer { if ownsInput { inputGate.release() } }
+        defer {
+            if ownsInput {
+                // A concurrent pre-gesture read must never populate the post-gesture cache.
+                queue.sync { cachedTree = nil; treeTask = nil }
+                inputGate.release()
+            }
+        }
         try Task.checkCancellation()
         let input = body.flatMap { try? JSON.parse($0) }
         let sourceIsXML = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -258,7 +264,7 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
             guard !text.isEmpty else { throw Self.failure("no keys given") }
             // Hardware key presses, and a paste for the runs the keys cannot type (anything outside
             // printable ASCII): the native path has no on-screen keyboard of its own to type them.
-            for request in Self.typingRequests(text, frequency: body?["frequency"]?.int) {
+            for request in PhoneOptions.typingRequests(text, frequency: body?["frequency"]?.int, azerty: PhoneOptions.azerty) {
                 let answer = try await input.call(request)
                 try Self.checkTypingResult(answer)
             }
@@ -342,7 +348,7 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
     }
 
     /// Coalesces PokiCore's parallel source and foreground requests into the one accessibility read
-    /// the Mac/Linux bridge already returns. The short cache never survives an action's 300 ms settle.
+    /// the Mac/Linux bridge already returns. Cache hits do not extend the 150 ms freshness window.
     private func readTree() async throws -> [String: Any] {
         let task: Task<Tree, Error> = queue.sync {
             if let cachedTree, Date().timeIntervalSince(cachedTree.at) < 0.15 {
@@ -357,10 +363,15 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
         }
         do {
             let tree = try await task.value
-            queue.sync { cachedTree = (Date(), tree); treeTask = nil }
+            queue.sync {
+                // Only the first waiter on a fresh read can set its timestamp.
+                guard treeTask == task else { return }
+                cachedTree = (Date(), tree)
+                treeTask = nil
+            }
             return tree.value
         } catch {
-            queue.sync { treeTask = nil }
+            queue.sync { if treeTask == task { treeTask = nil } }
             throw error
         }
     }
@@ -390,37 +401,6 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
         }
     }
 
-    /// Keep edit keys as keystrokes, including those embedded in Unicode text.
-    /// Never turn a count of backspaces into Select All/Delete or paste Tab/Return literally.
-    static func typingRequests(_ text: String, frequency: Int?) -> [[String: Any]] {
-        func keys(_ value: String) -> [String: Any] {
-            var request: [String: Any] = ["op": "type_keys", "text": value]
-            if let frequency { request["frequency"] = frequency }
-            return request
-        }
-        if hidCanType(text) { return [keys(text)] }
-        var requests: [[String: Any]] = []
-        var run = ""
-        var controls = false
-        func flush() {
-            guard !run.isEmpty else { return }
-            requests.append(hidCanType(run) ? keys(run) : ["op": "type_text", "text": run, "clear": false, "submit": false])
-            run = ""
-        }
-        for scalar in text.unicodeScalars {
-            let isControl = scalar.value == 8 || scalar.value == 9 || scalar.value == 10
-            if isControl != controls { flush(); controls = isControl }
-            run.unicodeScalars.append(scalar)
-        }
-        flush()
-        return requests
-    }
-
-    private static func hidCanType(_ text: String) -> Bool {
-        text.unicodeScalars.allSatisfy { scalar in
-            scalar.value == 8 || scalar.value == 9 || scalar.value == 10 || (32...126).contains(scalar.value)
-        }
-    }
     private static func looksLocked(_ tree: [String: Any]) -> Bool {
         let app = tree["foreground_app"] as? [String: Any]
         guard app?["bundle_id"] as? String == "com.apple.springboard" else { return false }

@@ -6,6 +6,17 @@ import XCTest
 @testable import Poki
 
 final class FastVoiceActionsTests: XCTestCase {
+    func testFrenchLaunchKeepsFollowingInstructions() {
+        let youtube = "com.google.ios.youtube"
+        XCTAssertEqual(QuickRequest.match("Ouvre YouTube."), .open(youtube))
+        XCTAssertEqual(FastVoiceFastPath.match("Va sur YouTube"), .openApp(bundleID: youtube))
+        XCTAssertNil(FastVoiceFastPath.match("Lance YouTube et cherche Michou"))
+        XCTAssertNil(FastVoiceFastPath.matchLeadingAppLaunch("Ouvre YouTube ou Safari"))
+        let split = FastVoiceFastPath.matchLeadingAppLaunch("Ouvre YouTube et cherche Michou")
+        XCTAssertEqual(split?.bundleID, youtube)
+        XCTAssertEqual(split?.remainingGoal, "et cherche Michou")
+    }
+
     private static func makeStubModel(id: String, reasoning: Bool, input: [ModelInput] = [.text, .image]) -> PiSwiftAI.Model {
         PiSwiftAI.Model(
             id: id,

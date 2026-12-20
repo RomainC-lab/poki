@@ -56327,6 +56327,72 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "已接受的原生命令" } }
       }
     },
+    "French keyboard (AZERTY)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier français (AZERTY)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "法语键盘 (AZERTY)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "法語鍵盤 (AZERTY)"
+          }
+        }
+      }
+    },
+    "Permanent assistant": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant permanent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常驻助手"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常駐助理"
+          }
+        }
+      }
+    },
+    "Start a new voice session after changing this setting. The permanent assistant keeps the microphone active in other apps, including during media playback, until you tap Stop. iOS can interrupt it. Headphones recommended.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarre une nouvelle session vocale après ce changement. L’assistant permanent garde le micro actif dans les autres apps, même pendant une vidéo, jusqu’à ce que tu appuies sur Stop. iOS peut interrompre l’écoute. Écouteurs recommandés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改后请重新启动语音会话。常驻助手在其他应用播放媒体时也会保持麦克风开启，直到你点按停止。iOS 可能会中断收音。建议使用耳机。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "變更後請重新啟動語音工作階段。常駐助理在其他 App 播放媒體時也會保持麥克風開啟，直到你點按停止。iOS 可能會中斷收音。建議使用耳機。"
+          }
+        }
+      }
+    },
     "Show task progress in Live Activity": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "Afficher la progression dans l’activité en direct" } },

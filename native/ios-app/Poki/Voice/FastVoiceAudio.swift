@@ -148,7 +148,7 @@ final class SystemFastVoiceAudioSessionAdapter: FastVoiceAudioSessionAdapter {
         try session.setCategory(
             .playAndRecord,
             mode: .default,
-            options: [.defaultToSpeaker, .allowBluetoothHFP]
+            options: PhoneOptions.captureOptions
         )
         do {
             try session.setPreferredIOBufferDuration(0.02)
@@ -179,7 +179,7 @@ final class SystemFastVoiceAudioSessionAdapter: FastVoiceAudioSessionAdapter {
     }
 
     func currentSessionState() -> VoiceAudioSessionPolicy.SessionAudioState {
-        VoiceAudioSessionPolicy.SessionAudioState.live(session)
+        PhoneOptions.permanent ? .idle : VoiceAudioSessionPolicy.SessionAudioState.live(session)
     }
 }
 
@@ -725,7 +725,7 @@ final class FastVoiceAudio {
     }
 
     private func handleSecondaryAudioHint(_ hint: AVAudioSession.SilenceSecondaryAudioHintType?) {
-        guard isRunning, let hint else { return }
+        guard isRunning, !PhoneOptions.permanent, let hint else { return }
         if policy.handleSecondaryAudioHint(type: hint) == .releaseSession {
             let state = sessionAdapter.currentSessionState()
             let notifyEvent = onAudioLifecycleEvent

@@ -233,7 +233,7 @@ final class OpeningVoiceAudio: NSObject, RTCAudioDevice, OpeningAudioController,
         isInBackground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .background },
         isExternalAudioActive: @escaping @MainActor () -> Bool = {
             let av = AVAudioSession.sharedInstance()
-            return av.isOtherAudioPlaying || av.secondaryAudioShouldBeSilencedHint
+            return !PhoneOptions.permanent && (av.isOtherAudioPlaying || av.secondaryAudioShouldBeSilencedHint)
         },
         queryAudioUnitRunState: @escaping @MainActor (AudioComponentInstance) -> AudioUnitRunState = OpeningVoiceAudio.queryCoreAudioRunState,
         renderAudioUnitInput: @escaping CoreAudioInputRenderer = { unit, _, flags, timestamp, bus, frames, bufferList in
@@ -530,6 +530,7 @@ final class OpeningVoiceAudio: NSObject, RTCAudioDevice, OpeningAudioController,
     }
 
     @MainActor private func handleSecondaryAudioHint(began: Bool) {
+        guard !PhoneOptions.permanent else { return }
         let isStopped = lock.withLock { state.isStopped }
         guard !isStopped else { return }
         if began {

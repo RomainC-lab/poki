@@ -5,6 +5,8 @@ import SwiftUI
 struct AutomationMethodSwitch: View {
     @Environment(AppModel.self) private var model
     @AppStorage(ActivityController.nativeProgressKey) private var showProgress = false
+    @AppStorage(PhoneOptions.azertyKey) private var azerty = true
+    @AppStorage(PhoneOptions.permanentKey) private var permanent = false
     /// nil is Automatic: the method follows the iOS version.
     @AppStorage("automationPath") private var saved: String?
 
@@ -49,8 +51,10 @@ struct AutomationMethodSwitch: View {
                 }
             }
             if model.automationPath == .nativeServices || shown == Self.native {
+                Toggle("French keyboard (AZERTY)", isOn: $azerty)
                 Toggle("Show task progress in Live Activity", isOn: $showProgress)
             }
+            Toggle("Permanent assistant", isOn: $permanent)
         } header: {
             Group {
                 SettingsHeader("Control Method")
@@ -60,6 +64,7 @@ struct AutomationMethodSwitch: View {
             Group {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(detail)
+                    Text("Start a new voice session after changing this setting. The permanent assistant keeps the microphone active in other apps, including during media playback, until you tap Stop. iOS can interrupt it. Headphones recommended.")
                     if saved != AutomationPath.savedMethod {
                         Text("Quit Poki and open it again to apply.").foregroundStyle(.orange)
                     }

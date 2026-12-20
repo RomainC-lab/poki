@@ -7,8 +7,8 @@ enum QuickRequest: Equatable {
 
     static func match(_ request: String) -> Self? {
         let text = request.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let prefix = ["open ", "launch ", "打开", "打開"].first(where: text.hasPrefix) {
-            let target = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+        if let prefix = (PhoneOptions.frenchOpenPrefixes + ["open ", "launch ", "打开", "打開"]).first(where: text.hasPrefix) {
+            let target = text.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ".!")))
             guard !target.isEmpty else { return nil }
             let matches = KnownApps.all.filter { app in
                 [app.english, app.simplified, app.traditional].contains { $0.lowercased() == target }

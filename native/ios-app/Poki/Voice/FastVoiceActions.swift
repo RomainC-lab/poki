@@ -74,7 +74,7 @@ enum FastVoiceFastPath {
         "please", "okay", "ok", "hey",
     ]
 
-    private static let openPrefixes = [
+    private static let openPrefixes = PhoneOptions.frenchOpenPrefixes + [
         "open ", "launch ", "start ",
         "打开", "打開", "启动", "啟動", "开启", "開啟", "进入", "進入",
     ]
@@ -94,7 +94,7 @@ enum FastVoiceFastPath {
     ]
 
     private static let leadingAppAlternativePrefixes = [
-        "或者", "还是", "還是", "or ", "or,",
+        "或者", "还是", "還是", "or ", "or,", "ou ", "ou,", "si ", "sauf ", "uniquement ",
     ]
 
     private static let leadingAppConjunctionPrefixes = [
@@ -267,7 +267,7 @@ enum FastVoiceFastPath {
 
     private static let screenIndependentPartialPrefixes = [
         "打开", "打開", "启动", "啟動", "开启", "開啟",
-        "open", "launch", "start",
+        "open", "launch", "start", "ouvre", "lance", "va sur",
         "回桌面", "回到桌面", "回主屏", "回到主屏", "返回桌面", "返回主屏",
         "go home", "home screen",
     ]
@@ -480,7 +480,7 @@ enum FastVoiceFastPath {
 
         switch clauseLower {
         case "回到主屏幕", "回主屏幕", "回主屏", "回到主屏", "回桌面", "回到桌面", "返回桌面", "返回主屏幕",
-             "go home", "home", "home screen", "go to home screen":
+             "accueil", "retour à l’accueil", "go home", "home", "home screen", "go to home screen":
             return .goHome
 
         case "返回", "返回上一页", "返回上一頁", "上一页", "上一頁", "后退", "後退",

@@ -31,6 +31,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev/native-057'
         run: |
           swiftc native/ios-app/Poki/Runtime/AutomationPath.swift \
+            native/ios-app/Poki/Runtime/PhoneOptions.swift \
+            native/ios-app/Poki/Voice/VoiceBackgroundIdlePolicy.swift \
             native/ios-app/scripts/check-control-method.swift -o "$RUNNER_TEMP/check-method"
           "$RUNNER_TEMP/check-method" -automationPath native-services
           "$RUNNER_TEMP/check-method" -automationPath in-process

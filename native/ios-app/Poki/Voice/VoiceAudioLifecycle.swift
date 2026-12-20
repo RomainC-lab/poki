@@ -188,42 +188,6 @@ struct RemoteAudioPlaybackTracker: Sendable {
     }
 }
 
-/// Pure decision policy for background voice idle shutdown.
-/// Preserves active foreground sessions, running tasks, and initial background capture windows,
-/// while closing immediately once a background turn or reply finishes or when an idle session backgrounds.
-enum VoiceBackgroundIdleAction: Equatable, Sendable {
-    case keepOpen
-    case closeImmediately(reason: String)
-    case closeAfter(delay: Duration, reason: String)
-}
-
-struct VoiceBackgroundIdlePolicy: Sendable {
-    static let initialUtteranceWindow: Duration = .seconds(15)
-
-    static func evaluate(
-        inBackground: Bool,
-        isIdle: Bool,
-        awaitingPhoneTaskReturn: Bool,
-        hasCompletedTurn: Bool,
-        hasUserTurn: Bool,
-        startedInBackgroundForInitialUtterance: Bool,
-        openingBufferedDuration: Duration
-    ) -> VoiceBackgroundIdleAction {
-        guard inBackground, isIdle else { return .keepOpen }
-        if awaitingPhoneTaskReturn {
-            return .closeAfter(delay: .seconds(60), reason: "no follow-up after phone task")
-        }
-        if !hasCompletedTurn && !hasUserTurn && (startedInBackgroundForInitialUtterance || openingBufferedDuration > .zero) {
-            let delay = initialUtteranceWindow + openingBufferedDuration
-            return .closeAfter(delay: delay, reason: "no opening speech arrived in the background")
-        }
-        if hasCompletedTurn {
-            return .closeImmediately(reason: "background voice turn completed")
-        }
-        return .closeImmediately(reason: "voice session idle in the background")
-    }
-}
-
 /// Pure playback completion guard independent of repeated remote audio levels.
 /// Bounds how long playback can remain stuck in `.speaking` after backend/response completion
 /// when a playback-end signal never arrives, without cutting off normal active speech.
@@ -607,5 +571,13 @@ final class VoiceAudioSessionMonitor {
                 }
             }
         })
+    }
+}
+
+extension PhoneOptions {
+    static var captureOptions: AVAudioSession.CategoryOptions {
+        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothHFP]
+        if permanent { options.insert(.mixWithOthers) }
+        return options
     }
 }
