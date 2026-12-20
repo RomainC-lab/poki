@@ -221,6 +221,11 @@ struct PokiStorage: @unchecked Sendable {
         pairingFileURL.deletingLastPathComponent().appendingPathComponent("pairing-phone.plist")
     }
 
+    /// Poki Setup can replace pairing.plist while the on-device pairing is still valid.
+    var preferredPairingFile: URL {
+        FileManager.default.fileExists(atPath: phonePairingFileURL.path) ? phonePairingFileURL : pairingFileURL
+    }
+
     static let live = PokiStorage(
         defaults: .standard,
         appGroupDefaults: SharedContainer.defaults,

@@ -13,8 +13,25 @@ private final class PreparedLauncher: RunnerLauncher, @unchecked Sendable {
 
 @MainActor
 final class ComputerPreparationTests: XCTestCase {
-    func testStandardSetupOnlyOffersComputerPreparation() {
-        XCTAssertTrue(ComputerPreparation.enabled)
+    func testControlMethodDeterminesPreparation() {
+        XCTAssertFalse(ComputerPreparation.usesComputerImage(for: .nativeServices))
+        XCTAssertFalse(ComputerPreparation.usesComputerImage(for: .runner))
+        XCTAssertTrue(ComputerPreparation.usesComputerImage(for: .inProcess))
+        XCTAssertEqual(ComputerPreparation.enabled, AutomationPath.current == .inProcess)
+    }
+
+    func testNativePairingPrefersTheOnDeviceRecordEvenAfterAnInstall() throws {
+        let isolated = try IsolatedTestStorage()
+        defer { try? isolated.tearDown() }
+        let storage = isolated.storage
+        XCTAssertEqual(storage.preferredPairingFile, storage.pairingFileURL)
+        try Data("phone".utf8).write(to: storage.phonePairingFileURL)
+        try Data("installer".utf8).write(to: storage.pairingFileURL)
+        XCTAssertEqual(storage.preferredPairingFile, storage.phonePairingFileURL)
+    }
+
+    func testStandardSetupOnlyOffersComputerPreparation() throws {
+        try XCTSkipUnless(ComputerPreparation.enabled, "Paired device setup")
         XCTAssertEqual(StartRoute.order, [.summary])
         XCTAssertFalse(ReconnectPokiIntent.isDiscoverable)
         for (name, state) in ActivityPreview.makeSamples() {

@@ -99,6 +99,17 @@ final class ActivityController {
     /// Poki is in front, and goes when the run has folded.
     /// No Ready Live Activity while Poki waits for work (the owner, Nov 21 2026: Show Ready is gone).
     var hidesWhenIdle: () -> Bool = { true }
+    nonisolated static let nativeProgressKey = "native.showTaskProgress"
+    var showTaskProgress: () -> Bool = { true }
+
+    /// Only Poki's ordinary progress presentation. Keep setup, owner decisions,
+    /// voice controls, remote clients and errors on their normal paths.
+    var omitTaskProgress: Bool {
+        guard !showTaskProgress(), state.voice == nil, beforeRecordingActivityEnds == nil,
+              state.approval == nil, state.question == nil, state.handoff == nil,
+              state.pin == nil, state.caller == nil, !state.needsPokiInFront else { return false }
+        return state.phase == .working || state.phase.isRunOutcome
+    }
     /// Ready is off unless the owner turned it on in Settings › Connection: no Live Activity while
     /// nothing happens.
     /// Poki is in front: iOS starts a Live Activity only then.
@@ -237,7 +248,7 @@ final class ActivityController {
         // Keep it wanted for the next foreground update, without asking ActivityKit to start from
         // the background. Direct callers and update-driven restarts share the same restriction.
         guard captureVisibility == .visible, fromIntent || canStart() else { return }
-        if state.isQuiet, hidesWhenIdle() { lastError = nil; return }
+        if omitTaskProgress || (state.isQuiet && hidesWhenIdle()) { lastError = nil; return }
         guard enabled else { lastError = "Live Activities are off for Poki (Settings > Poki > Live Activities)."; return }
         guard let content = content() else { return }
         // A Live Activity left from an earlier run of the app is replaced.
@@ -374,7 +385,7 @@ final class ActivityController {
         // No idle activity where iOS's background task stands in: it comes with the work and goes with it.
         if activity == nil, let wanted, !state.isQuiet, canStart() {
             start(deviceName: wanted)
-        } else if hidesNow {
+        } else if hidesNow || (activity != nil && omitTaskProgress) {
             hide()
         }
         // Something needs the person and there is no Live Activity to pop up: a banner instead (an

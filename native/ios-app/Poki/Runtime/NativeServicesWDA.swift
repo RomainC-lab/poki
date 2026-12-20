@@ -25,6 +25,28 @@ private final class NativeInputGate: @unchecked Sendable {
 /// serial at both layers, like WDA and the desktop bridge, and the expensive tunnel/media handshake
 /// is paid once per active transport rather than once per action.
 private final class NativeServicesBridge: @unchecked Sendable {
+    private let storage: PokiStorage
+    private let lock = NSLock()
+    private var current: NativeServicesClient?
+
+    init(storage: PokiStorage) { self.storage = storage }
+
+    func call(_ request: [String: Any]) async throws -> [String: Any] {
+        // Pairing can complete after the app starts. Don't pin the installer's
+        // pairing file for the lifetime of a screen, app or input connection.
+        let file = storage.preferredPairingFile
+        let client = lock.withLock {
+            if let current, current.file == file { return current }
+            let next = NativeServicesClient(file: file)
+            current = next
+            return next
+        }
+        return try await client.call(request)
+    }
+}
+
+private final class NativeServicesClient: @unchecked Sendable {
+    let file: URL
     final class Box: @unchecked Sendable {
         let continuation: CheckedContinuation<[String: Any], Error>
         init(_ continuation: CheckedContinuation<[String: Any], Error>) { self.continuation = continuation }
@@ -36,9 +58,10 @@ private final class NativeServicesBridge: @unchecked Sendable {
 
     private let handle: OpaquePointer?
 
-    init() {
+    init(file: URL) {
+        self.file = file
         let config: [String: Any] = [
-            "device_address": "10.7.0.1", "pairing_file": AppFiles.pairingFile.path,
+            "device_address": "10.7.0.1", "pairing_file": file.path,
             "host_name": "Poki",
             "input_without_media": UserDefaults.standard.object(forKey: NativeServicesWDA.inputWithoutScreenSharingKey) as? Bool ?? true,
         ]
@@ -82,9 +105,11 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
     private let inputGate = NativeInputGate()
     /// Reads/launches, screenshots, and HID each keep their own tunnel. PokiCore reads the tree and
     /// picture together; separate lanes preserve the production path's parallel read latency.
-    private let native = NativeServicesBridge()
-    private let pictures = NativeServicesBridge()
-    private let input = NativeServicesBridge()
+    private let native: NativeServicesBridge
+    private let pictures: NativeServicesBridge
+    private let input: NativeServicesBridge
+    private var commands = 0
+    var successfulCommands: Int { queue.sync { commands } }
     private let queue = DispatchQueue(label: "poki.native-services.wda")
     private var focused: [String: Any]?
     private var cachedTree: (at: Date, tree: Tree)?
@@ -92,7 +117,12 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
     /// Testing Options: touches and keys go out with no screen-sharing session at all. Read when Poki turns on.
     static let inputWithoutScreenSharingKey = "poki.native.inputWithoutScreenSharing"
 
-    init(screen: CGSize) { self.screen = screen }
+    init(screen: CGSize, storage: PokiStorage = .live) {
+        self.screen = screen
+        native = NativeServicesBridge(storage: storage)
+        pictures = NativeServicesBridge(storage: storage)
+        input = NativeServicesBridge(storage: storage)
+    }
 
     /// Drops all paired tunnels without destroying the transport. The next call reconnects them,
     /// which gives PokiCore's existing restart policy the same clean boundary as the runner path.
@@ -161,6 +191,10 @@ final class NativeServicesWDA: HTTPTransport, @unchecked Sendable {
         }
         do {
             let value = try await answer(key, body: input, element: element, sourceIsXML: sourceIsXML, timeout: timeout)
+            // Count only completed action requests, never session setup, polling or snapshots.
+            if ownsInput && path != "/wda/getPasteboard" && path != "/wda/setPasteboard" {
+                queue.sync { commands += 1 }
+            }
             return (200, (["value": value] as JSON).data())
         } catch let error as NSError where error.domain == Self.domain && error.code == Self.unknownRoute {
             // WebDriver's own answer for a route the runner lacks: PokiCore reads it as "unsupported"

@@ -159,8 +159,8 @@ final class AppModel {
     var pairingPath: String? {
         guard !computerPrepared else { return nil }
         _ = pairingFileSeen
-        if FileManager.default.fileExists(atPath: storage.phonePairingFileURL.path) { return storage.phonePairingFileURL.path }
-        return FileManager.default.fileExists(atPath: storage.pairingFileURL.path) ? storage.pairingFileURL.path : nil
+        let file = storage.preferredPairingFile
+        return FileManager.default.fileExists(atPath: file.path) ? file.path : nil
     }
     /// Whether the pairing file was there at the last look. Poki Setup on a computer writes it into
     /// Poki's container after an install, while Poki may be running: setting this redraws what depends
@@ -268,6 +268,7 @@ final class AppModel {
     let automationPath: AutomationPath
     /// The banner-free transport, when this launch runs on native services.
     private let nativeServicesWDA: NativeServicesWDA?
+    var nativeCommandCount: Int { nativeServicesWDA?.successfulCommands ?? 0 }
     let computerPrepared: Bool
     var localListening: Bool { localListener?.isListening == true }
     private let core: LiveCore
@@ -485,6 +486,11 @@ final class AppModel {
         self.localVPNAvailableOverride = localVPNAvailable
         self.imageMounted = imageMounted
         let activity = ActivityController()
+        if automationPath == .nativeServices {
+            activity.showTaskProgress = {
+                resolvedStorage.defaults.bool(forKey: ActivityController.nativeProgressKey)
+            }
+        }
         self.activity = activity
         ActivityController.endAll(excluding: { [weak activity] in
             await MainActor.run { activity?.currentActivityID }
@@ -504,7 +510,7 @@ final class AppModel {
             else { SetupVault.mirrorPairingFromContainer(storage: resolvedStorage) }
         }
         // Native services answer the WDA routes over the device tunnel, with no XCTest session.
-        let native = transport == nil && automationPath == .nativeServices ? NativeServicesWDA(screen: UIScreen.main.bounds.size) : nil
+        let native = transport == nil && automationPath == .nativeServices ? NativeServicesWDA(screen: UIScreen.main.bounds.size, storage: resolvedStorage) : nil
         self.nativeServicesWDA = native
         let chosenTransport: HTTPTransport
         if let transport { chosenTransport = transport }

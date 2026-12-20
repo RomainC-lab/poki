@@ -1,10 +1,6 @@
 import Foundation
 import PokiCore
 
-enum ComputerPreparation {
-    static let enabled = true
-}
-
 struct PhoneCapabilities {
     static func isBasicTool(_ name: String) -> Bool {
         ["status", "skills", "routines", "screen_history"].contains(name)

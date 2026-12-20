@@ -3,6 +3,8 @@ import SwiftUI
 /// Advanced: how Poki controls the phone, as one switch. The choice is saved as `automationPath` and read
 /// once per launch (`AutomationPath.current`), so it takes effect when Poki starts again.
 struct AutomationMethodSwitch: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(ActivityController.nativeProgressKey) private var showProgress = false
     /// nil is Automatic: the method follows the iOS version.
     @AppStorage("automationPath") private var saved: String?
 
@@ -33,6 +35,22 @@ struct AutomationMethodSwitch: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("advanced.controlMethod")
+            LabeledContent("Loaded this launch") {
+                switch model.automationPath {
+                case .nativeServices: Text("Native services")
+                case .inProcess: Text("XCTest")
+                case .runner: Text("Poki Runner")
+                }
+            }
+            .accessibilityIdentifier("advanced.loadedControlMethod")
+            if model.automationPath == .nativeServices {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    LabeledContent("Native commands accepted", value: String(model.nativeCommandCount))
+                }
+            }
+            if model.automationPath == .nativeServices || shown == Self.native {
+                Toggle("Show task progress in Live Activity", isOn: $showProgress)
+            }
         } header: {
             Group {
                 SettingsHeader("Control Method")

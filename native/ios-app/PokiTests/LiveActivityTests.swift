@@ -9,6 +9,19 @@ import XCTest
 
 @MainActor
 final class LiveActivityTests: XCTestCase {
+    func testTaskProgressPreferenceKeepsOwnerDecisionsAndVoiceControls() {
+        let activity = ActivityController()
+        activity.showTaskProgress = { false }
+        activity.update { $0.phase = .working }
+        XCTAssertTrue(activity.omitTaskProgress)
+        activity.update { $0.voice = .listening }
+        XCTAssertFalse(activity.omitTaskProgress)
+        activity.update { $0.voice = nil; $0.phase = .approval }
+        XCTAssertFalse(activity.omitTaskProgress)
+        activity.update { $0.phase = .problem }
+        XCTAssertFalse(activity.omitTaskProgress)
+    }
+
     func testActivityPayloadBoundsUnicodeWithoutChangingControllerState() throws {
         let activity = ActivityController()
         let headline = String(repeating: "👩🏽‍💻", count: 500)
