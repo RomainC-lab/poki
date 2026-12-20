@@ -141,12 +141,17 @@ enum SetupStep: String, CaseIterable, Identifiable {
 
     /// The steps this launch shows: the in-process path has no Poki Runner to install.
     /// Poki automates the phone itself (ESP-152): step text names Poki, not Poki Runner.
-    static var inProcess: Bool { ComputerPreparation.enabled || AutomationPath.current == .inProcess }
+    static var inProcess: Bool { ComputerPreparation.enabled || AutomationPath.current != .runner }
 
     static let prepared: [SetupStep] = [.developerMode, .automation, .background]
 
     static var shown: [SetupStep] {
-        AutomationPath.current == .inProcess ? allCases.filter { $0 != .runner } : Array(allCases)
+        switch AutomationPath.current {
+        case .runner: Array(allCases)
+        case .inProcess: allCases.filter { $0 != .runner }
+        // Native services start no UI Automation: there is nothing to allow.
+        case .nativeServices: allCases.filter { $0 != .runner && $0 != .automation }
+        }
     }
 
     /// Pairing on the phone itself (Settings > Privacy & Security > Developer Mode > Pair) exists from

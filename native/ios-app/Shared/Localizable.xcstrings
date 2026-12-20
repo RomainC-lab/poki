@@ -56312,6 +56312,134 @@
           }
         }
       }
+    },
+    "Control Method": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制方式"
+          }
+        }
+      }
+    },
+    "Native": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生"
+          }
+        }
+      }
+    },
+    "XCTest": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XCTest"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XCTest"
+          }
+        }
+      }
+    },
+    "Native services": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生服务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生服務"
+          }
+        }
+      }
+    },
+    "Native services: no automation banner. Needs iOS 27, the local connection, and Wi-Fi when it starts.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生服务：不显示自动化横幅。需要 iOS 27、本地连接，并在启动时连接 Wi-Fi。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生服務：不顯示自動化橫幅。需要 iOS 27、本機連線，並在啟動時連接 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "XCTest session: works on every iOS version. iOS shows its automation banner while Poki controls the phone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XCTest 会话：适用于所有 iOS 版本。Poki 控制手机时，iOS 会显示自动化横幅。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XCTest 工作階段：適用於所有 iOS 版本。Poki 控制手機時，iOS 會顯示自動化橫幅。"
+          }
+        }
+      }
+    },
+    "Automatic: native services on iOS 27 or later, the XCTest session on earlier versions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动：iOS 27 或更高版本使用原生服务，较早版本使用 XCTest 会话。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動：iOS 27 或以上版本使用原生服務，較早版本使用 XCTest 工作階段。"
+          }
+        }
+      }
+    },
+    "Quit Poki and open it again to apply.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出 Poki 并重新打开后生效。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結束 Poki 並重新打開後生效。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -193,7 +193,10 @@ final class AppModel {
     private(set) var passcodeHint = false
     /// Turning on now will probably bring up iOS's passcode screen (no automation has started since
     /// this iPhone last restarted, or ever): the owner is told first (`passcodeHeadsUp`).
-    var passcodeExpected: Bool { storage.defaults.double(forKey: Self.automationBootKey) != BootClock.current }
+    var passcodeExpected: Bool {
+        // Native services open no XCTest session, so iOS asks for no passcode.
+        automationPath != .nativeServices && storage.defaults.double(forKey: Self.automationBootKey) != BootClock.current
+    }
     var passcodeHeadsUp = false
     private(set) var passcodeConfirmationPending = false
     static let passcodeConfirmationMessage: LocalizedStringResource = "To turn on automation, open Settings › Setup and tap Continue."
@@ -261,8 +264,10 @@ final class AppModel {
     /// Automatic Unlock is available on iPhone; unlocking stays off until the owner opts in and saves a passcode.
     nonisolated static let automaticUnlockAvailable = true
     var supportsAutoUnlock: Bool { Self.automaticUnlockAvailable && UIDevice.current.userInterfaceIdiom == .phone }
-    /// Poki Runner or Poki's own process, fixed for this launch (Debug tab).
+    /// Poki Runner, Poki's own process or native services, fixed for this launch (Setup > Advanced).
     let automationPath: AutomationPath
+    /// The banner-free transport, when this launch runs on native services.
+    private let nativeServicesWDA: NativeServicesWDA?
     let computerPrepared: Bool
     var localListening: Bool { localListener?.isListening == true }
     private let core: LiveCore
@@ -498,7 +503,15 @@ final class AppModel {
             if SetupVault.restorePairingIfMissing(storage: resolvedStorage) { AppLog.shared.add("pairing", "pairing file restored from the Keychain after a reinstall") }
             else { SetupVault.mirrorPairingFromContainer(storage: resolvedStorage) }
         }
-        let core = LiveCore(host: host, transport: transport ?? (automationPath == .inProcess ? InProcessWDA(openingSessions: inProcessOpens) : URLSessionTransport()), storage: resolvedStorage)
+        // Native services answer the WDA routes over the device tunnel, with no XCTest session.
+        let native = transport == nil && automationPath == .nativeServices ? NativeServicesWDA(screen: UIScreen.main.bounds.size) : nil
+        self.nativeServicesWDA = native
+        let chosenTransport: HTTPTransport
+        if let transport { chosenTransport = transport }
+        else if let native { chosenTransport = native }
+        else if automationPath == .inProcess { chosenTransport = InProcessWDA(openingSessions: inProcessOpens) }
+        else { chosenTransport = URLSessionTransport() }
+        let core = LiveCore(host: host, transport: chosenTransport, storage: resolvedStorage)
         self.core = core
         // Voice taps get the same rules and approval card as an agent's `do`.
         // Production instances (`storage == nil`) bind the live singleton CodexVoice bridge; isolated storage
@@ -589,6 +602,15 @@ final class AppModel {
         // answer is started again (each restart costs seconds and flashes the automation banner).
         host.onRestart { [weak self, automationPath] in
             let stopped = PhoneOperationCancellation.stopCheck()
+            // Native services have no runner to probe: the tunnels are dropped and the next call opens them again.
+            if automationPath == .nativeServices {
+                Task { @MainActor in
+                    guard let self, !stopped() else { return }
+                    self.log.add("runner", "PokiCore asked for a restart: reopening the native-services tunnels")
+                    await self.nativeServicesWDA?.reset()
+                }
+                return
+            }
             // Keep an active in-process session through the task; an initial failed open can retry.
             guard automationPath == .runner else {
                 Task { @MainActor in
@@ -610,7 +632,7 @@ final class AppModel {
         host.onWarmUp { [weak self] in
             Task { @MainActor in
                 guard let self, !PhoneOperationCancellation.stopped else { return }
-                if self.automationPath == .runner { _ = self.host.runnerState() }
+                if self.automationPath != .inProcess { _ = self.host.runnerState() }
                 else { self.prepareForTask() }
             }
         }
@@ -729,6 +751,11 @@ final class AppModel {
         guard sessionOn, normalTaskChecksClear,
               !passcodeConfirmationPending, !InProcessWDA.automationDeclined else {
             log.add("auto-unlock", "lock detected: the current task cannot unlock the iPhone")
+            return .skipped
+        }
+        if automationPath == .nativeServices {
+            // Auto-unlock enters the passcode through an XCTest session, which this path never opens.
+            log.add("auto-unlock", "lock detected: native services cannot unlock the iPhone")
             return .skipped
         }
         if automationPath == .runner {
@@ -1640,7 +1667,10 @@ final class AppModel {
         sessionOn = true
         wantsOn = true
         launcherConfig = computerPrepared ? .mountedOnly(marker: Self.ddiMarker) :
-            LauncherConfig(pairing_file: pairing, ddi_dir: AppFiles.ddiDirectory.path, in_process: automationPath == .inProcess, ddi_marker: Self.ddiMarker)
+            // Native services need the launcher only to verify the pairing and mount the image. They get no
+            // mounted-image fallback: without the tunnel they cannot act, so a failed connection is reported.
+            LauncherConfig(pairing_file: pairing, ddi_dir: AppFiles.ddiDirectory.path, in_process: automationPath != .runner,
+                           ddi_marker: automationPath == .nativeServices ? nil : Self.ddiMarker)
         lastAgentActivity = Date()
         // Away from Poki the runner (and with it iOS's automation banner) starts only when an agent asks.
         standBy(reason: nil)
@@ -1701,9 +1731,10 @@ final class AppModel {
         BackgroundRefresh.cancel()
     }
 
-    /// The separate Runner path keeps its existing foreground startup behavior.
+    /// The separate Runner path keeps its existing foreground startup behavior. Native services start
+    /// the same way, so their tunnels open while Wi-Fi is still there.
     private func openWhileInFront(_ why: String) {
-        guard automationPath == .runner, sessionOn, runnerPaused, !ownerPaused, inFront, UIApplication.shared.applicationState == .active, !Self.onSimulator,
+        guard automationPath != .inProcess, sessionOn, runnerPaused, !ownerPaused, inFront, UIApplication.shared.applicationState == .active, !Self.onSimulator,
               !InProcessWDA.automationDeclined else { return }
         wakeRunner(asked: why)
     }
@@ -1777,6 +1808,8 @@ final class AppModel {
             await withCheckedContinuation { continuation in
                 closeInProcess("the update") { continuation.resume() }
             }
+        } else if automationPath == .nativeServices {
+            await nativeServicesWDA?.reset()
         } else if !Self.onSimulator {
             await RunnerProbe.shutdown()
         }
@@ -1818,7 +1851,8 @@ final class AppModel {
             return
         }
         if !inFront, !historyReads { loopback.pause() }
-        log.add("session", automationPath == .inProcess ? "turned off: closing the in-process session" : "turned off: ending the runner")
+        log.add("session", automationPath == .inProcess ? "turned off: closing the in-process session"
+            : automationPath == .nativeServices ? "turned off: ending native services" : "turned off: ending the runner")
         // The session closes and Poki stays: the next turn-on opens a new one in this same launch.
         if automationPath == .inProcess { closeInProcess("turned off") }
         for approval in approvals { ApprovalNotice.clear(approval.id) }
@@ -1830,6 +1864,7 @@ final class AppModel {
             if !Self.onSimulator { Task { await RunnerProbe.shutdown() } }
             confirmRunnerEnded()
         }
+        if automationPath == .nativeServices { Task { [nativeServicesWDA] in await nativeServicesWDA?.reset() } }
         idleTimer?.invalidate(); idleTimer = nil
         runnerPaused = false; host.setPaused(false)
         ownerPaused = false
@@ -1851,6 +1886,7 @@ final class AppModel {
             standBy(reason: nil)
             return
         }
+        if automationPath == .nativeServices { Task { [nativeServicesWDA] in await nativeServicesWDA?.reset() } }
         launcher.restart()
     }
 
@@ -1997,6 +2033,19 @@ final class AppModel {
             }
             return
         }
+        if automationPath == .nativeServices {
+            // No runner to stop and no banner to clear: the screen-sharing session ends, and the tunnels
+            // stay open unless Testing Options says otherwise.
+            let keeps = NativeServicesWDA.keepsTunnel
+            log.add("runner", keeps ? "standing by: \(reason); the native-services tunnels stay open" : "standing by: \(reason); closing the native-services tunnels")
+            Task { [core, nativeServicesWDA] in
+                _ = await core.finishTask(switching: false)
+                if keeps { await nativeServicesWDA?.release() } else { await nativeServicesWDA?.reset() }
+            }
+            launcher.stop()
+            standBy(reason: reason)
+            return
+        }
         log.add("runner", "stopping: \(reason)")
         // The task ends with the runner; a client ending its session later sends nothing to it.
         Task { [core] in _ = await core.finishTask(switching: false) }
@@ -2066,7 +2115,8 @@ final class AppModel {
         runnerPaused = true
         endLiveActivityTaskGeneration()
         runner = RunnerStatus(state: "standby", detail: reason.map { "\($0). It starts again when an agent asks." } ?? "It starts when an agent asks.")
-        host.update(runner: .starting(automationPath == .inProcess ? "opening the automation session" : "starting the runner"))
+        host.update(runner: .starting(automationPath == .inProcess ? "opening the automation session"
+            : automationPath == .nativeServices ? "opening native services" : "starting the runner"))
         host.setPaused(true)
         activityText = "Idle"
         activity.update { state in
@@ -2265,13 +2315,14 @@ final class AppModel {
         runnerPaused = false
         host.setPaused(false)
         lastAgentActivity = Date()
-        log.add("runner", automationPath == .inProcess ? "\(asked): opening the automation session again" : "\(asked): starting the runner")
+        log.add("runner", automationPath == .inProcess ? "\(asked): opening the automation session again"
+            : automationPath == .nativeServices ? "\(asked): opening native services again" : "\(asked): starting the runner")
         if updateActivity {
             activity.update { state in
                 state.runnerPaused = false
                 if state.approval == nil && state.handoff == nil {
                     state.phase = .working
-                    state.headline = "Starting the runner"
+                    state.headline = automationPath == .nativeServices ? "Starting native services" : "Starting the runner"
                     state.since = Date()
                 }
             }
@@ -2379,7 +2430,7 @@ final class AppModel {
 
     private var automationNeedsLoopbackRecovery: Bool {
         guard sessionOn, !runnerPaused, !hasOpenInProcessSession, !InProcessWDA.automationDeclined else { return false }
-        if automationPath == .runner || !imageMounted() { return true }
+        if automationPath != .inProcess || !imageMounted() { return true }
         if runner.code == "local_ddi" {
             guard case .failed(let code, _) = inProcessSession else { return false }
             return !["open_poki_first", "open_under_way", "passcode_declined"].contains(code)
@@ -2506,7 +2557,8 @@ final class AppModel {
             // runner means UI Automation is on too. Setup's confirm steps tick themselves (a pairing
             // file from Poki Setup then needs nothing more on the phone).
             if !setup.developerMode { setup.developerMode = true; log.add("setup", "Developer Mode is on (the runner started)") }
-            if status.state == "running", !setup.uiAutomation { setup.uiAutomation = true; log.add("setup", "UI Automation is on (the runner runs)") }
+            // Native services run with no UI automation at all, so they say nothing about that switch.
+            if status.state == "running", automationPath != .nativeServices, !setup.uiAutomation { setup.uiAutomation = true; log.add("setup", "UI Automation is on (the runner runs)") }
             if status.state == "running", automationPath == .runner { automationStarted() }
             if status.state == "launching", runner.state != "launching" { launchingSince = Date() }
         case "failed" where status.code == "handshake":
@@ -2531,6 +2583,7 @@ final class AppModel {
             log.add("ddi", "the phone would not install the disk image: downloading it again")
             diskImage.redownload()
         }
+        let becameRunning = status.isRunning && !runner.isRunning
         runner = status
         if ["loopback", "unreachable", "handshake", "pairing_port"].contains(status.code) {
             recoverAutomationLoopback()
@@ -2540,6 +2593,14 @@ final class AppModel {
         if status.state == "running" {
             if !computerPrepared { diskImage.refreshAvailability() }
             warmInProcess("the launcher is ready")
+            // The tunnels open now, while the network that let the launcher connect is still there:
+            // iOS opens no new one over cellular, but keeps the ones it has.
+            if becameRunning, automationPath == .nativeServices, NativeServicesWDA.keepsTunnel, !Self.onSimulator {
+                Task { [nativeServicesWDA, log] in
+                    let open = await nativeServicesWDA?.hold() ?? 0
+                    log.add("runner", "\(open) of 3 native-services tunnels opened ahead of the first task")
+                }
+            }
         }
         if status.state == "failed" {
             let title = Self.problemText(code: status.code, fix: status.fix ?? status.detail ?? "The runner stopped")

@@ -908,7 +908,8 @@ final class InProcessProbe: ObservableObject {
 struct InProcessSection: View {
     @ObservedObject var probe = InProcessProbe.shared
     @Environment(AppModel.self) private var model
-    @AppStorage("automationPath") private var path = AutomationPath.inProcess.rawValue
+    /// Nothing saved is Automatic: the picker then shows the path this launch runs on.
+    @AppStorage("automationPath") private var path = AutomationPath.current.rawValue
     private let running = AutomationPath.current
 
     var body: some View {
@@ -916,6 +917,7 @@ struct InProcessSection: View {
             Picker("Agents' actions go through", selection: $path) {
                 Text("Poki Runner").tag(AutomationPath.runner.rawValue)
                 Text("Poki itself").tag(AutomationPath.inProcess.rawValue)
+                Text("Native services").tag(AutomationPath.nativeServices.rawValue)
             }
             if path != running.rawValue {
                 Text("Takes effect when Poki starts again.").font(.allo(.caption)).foregroundStyle(.orange)

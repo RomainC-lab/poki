@@ -812,6 +812,9 @@ struct AdvancedSettingsView: View {
                     .settingsFooter()
             }
 
+            // The banner-free native services or the XCTest session, applied at the next launch.
+            AutomationMethodSwitch()
+
             // Main's Runner section. The in-process path has no Poki Runner to start or stop (ESP-152).
             if model.automationPath == .runner {
                 Section {
