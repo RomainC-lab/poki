@@ -4,6 +4,9 @@ name: iOS IPA
 
 on:
   workflow_dispatch:
+  # The fork's test branch builds on every push: a fork registers no workflow for manual runs.
+  push:
+    branches: [dev/native-toggle]
   # Builds the app from the calling run's commit with a given version (the steps are in .github/actions/build-ipa).
   workflow_call:
     inputs:
