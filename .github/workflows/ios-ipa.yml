@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       build: { type: string, required: false, description: "Optional CFBundleVersion override for release candidates" }
+  # The fork's test branch builds on every push: a new fork registers no workflow for manual runs.
+  push:
+    branches: [dev/native-057]
   # Builds the app from the calling run's commit with a given version (the steps are in .github/actions/build-ipa).
   workflow_call:
     inputs:
