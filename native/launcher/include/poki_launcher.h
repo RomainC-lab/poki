@@ -13,6 +13,7 @@ extern "C" {
 
 typedef struct PokiLauncher PokiLauncher;
 typedef struct PokiPairing PokiPairing;
+typedef struct PokiNativeClient PokiNativeClient;
 typedef void (*poki_event_cb)(void *context, const char *event_json);
 
 // config_json: {"device_address": "10.7.0.1", "pairing_file": "...", "host_name": "Poki",
@@ -35,6 +36,18 @@ void poki_set_remote_pairing_port(uint16_t port);
 // true while the app looks for a moved remote pairing port in Bonjour: only then is a refused
 // connection reported as a moved port (code "pairing_port"). false: handled as before.
 void poki_set_pairing_port_search(bool searching);
+
+// Banner-free device services (native/launcher/src/native_services): one client keeps its own paired
+// tunnel to the phone, apart from the launcher's.
+// config_json: {"device_address": "10.7.0.1", "pairing_file": "...", "host_name": "Poki",
+//   "input_without_media": true}
+// request_json: {"op": "tap", "x": n, "y": n}, {"op": "ax_tree"}, {"op": "screenshot"}, ... (the
+// Request enum). Calls run in order; each callback receives one {"ok": true, "value": {...}} or
+// {"ok": false, "error": "..."}. poki_native_client_call returns -1 when the request is unreadable
+// (no callback follows), else 0.
+PokiNativeClient *poki_native_client_new(const char *config_json);
+int32_t poki_native_client_call(PokiNativeClient *client, const char *request_json, poki_event_cb cb, void *context);
+void poki_native_client_free(PokiNativeClient *client);
 
 // config_json: {"host_name": "Poki", "out_path": "...", "identity_path": "..."}
 // Events: {"event": "advertise", "service_type": "_remotepairing-pairable-host._tcp", "instance": "...",

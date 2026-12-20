@@ -6,6 +6,7 @@ pub mod ddi;
 pub mod device;
 pub mod history;
 pub mod launch;
+mod native_services;
 pub mod pair;
 pub mod remote;
 pub mod signer;
@@ -85,6 +86,69 @@ unsafe fn read_str(text: *const c_char) -> Option<String> {
 
 pub struct PokiLauncher {
     inner: Arc<Launcher>,
+}
+
+/// A persistent native-services worker (AutomationPath.nativeServices in the app). It owns its
+/// tunnel and media session, separate from PokiLauncher, so the XCTest and runner paths keep their
+/// exact state and behavior.
+pub struct PokiNativeClient {
+    calls: tokio::sync::mpsc::UnboundedSender<native_services::Call>,
+}
+
+/// Starts the worker from its JSON config; null when the config is unreadable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn poki_native_client_new(config_json: *const c_char) -> *mut PokiNativeClient {
+    pin_crypto_provider();
+    let Some(text) = (unsafe { read_str(config_json) }) else { return std::ptr::null_mut() };
+    let Ok(config) = serde_json::from_str::<native_services::ClientConfig>(&text) else { return std::ptr::null_mut() };
+    let (calls, receiver) = tokio::sync::mpsc::unbounded_channel();
+    let worker = std::thread::Builder::new()
+        .name("poki-native-services".into())
+        .stack_size(8 << 20)
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("the native-services runtime");
+            runtime.block_on(native_services::serve(config, receiver));
+        });
+    if worker.is_err() {
+        return std::ptr::null_mut();
+    }
+    Box::into_raw(Box::new(PokiNativeClient { calls }))
+}
+
+/// Queues one request on the client's persistent tunnel; 0 when queued. Its callback receives
+/// exactly one {ok,value} or {ok:false,error}. Requests run in order, as WebDriverAgent's do.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn poki_native_client_call(
+    client: *mut PokiNativeClient,
+    request_json: *const c_char,
+    cb: EventCallback,
+    context: *mut c_void,
+) -> i32 {
+    let Some(client) = (unsafe { client.as_ref() }) else { return -1 };
+    let Some(text) = (unsafe { read_str(request_json) }) else { return -1 };
+    let Ok(request) = native_services::parse_request(&text) else { return -1 };
+    let callback = Callback { function: cb, context };
+    let call = native_services::Call {
+        request,
+        answer: Box::new(move |answer| {
+            callback.call(&match answer {
+                Ok(value) => serde_json::json!({"ok": true, "value": value}),
+                Err(error) => serde_json::json!({"ok": false, "error": error.to_string()}),
+            });
+        }),
+    };
+    if client.calls.send(call).is_ok() { 0 } else { -1 }
+}
+
+/// Ends the worker once the requests already queued have answered.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn poki_native_client_free(client: *mut PokiNativeClient) {
+    if !client.is_null() {
+        drop(unsafe { Box::from_raw(client) });
+    }
 }
 
 /// Makes a launcher from its JSON config; null when the config is unreadable.
